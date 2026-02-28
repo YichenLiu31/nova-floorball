@@ -734,6 +734,19 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  const goToDashboard = async (session) => {
+    if (!session?.user) return;
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", session.user.id)
+      .single();
+    setCurrentUser(toUser(profile ?? { id: session.user.id, name: "Player", number: 0 }, session.user.email ?? ""));
+    await loadData();
+    setTab("dashboard");
+    setView("dashboard");
+  };
+
   const handleLogin = async () => {
     setLoginError("");
     if (signupMode) {
@@ -752,14 +765,22 @@ export default function App() {
         setLoginError("Check your email to confirm signup, then sign in.");
         return;
       }
+      // Signup succeeded with session — go straight to dashboard
+      if (data.session) {
+        await goToDashboard(data.session);
+      }
     } else {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password: pass,
       });
       if (error) {
         setLoginError(error.message);
         return;
+      }
+      // Sign in succeeded — go straight to dashboard
+      if (data.session) {
+        await goToDashboard(data.session);
       }
     }
   };
