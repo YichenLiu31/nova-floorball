@@ -13,7 +13,7 @@ This guide walks you through setting up the NOVA Floorball app with Supabase, Gi
 
 ---
 
-## 2. Enable Email Auth
+## 2. Enable Email Authg
 
 1. In the Supabase dashboard, go to **Authentication** → **Providers**.
 2. Ensure **Email** is enabled (it usually is by default).

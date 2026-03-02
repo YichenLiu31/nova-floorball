@@ -671,6 +671,7 @@ export default function App() {
   const [signupNumber, setSignupNumber] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [formSuccess, setFormSuccess] = useState(false);
   const today = new Date().toISOString().split("T")[0];
   const [form, setForm] = useState({
@@ -749,39 +750,54 @@ export default function App() {
 
   const handleLogin = async () => {
     setLoginError("");
-    if (signupMode) {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password: pass,
-        options: {
-          data: { name: signupName.trim() || email.split("@")[0], number: +signupNumber || 0 },
-        },
-      });
-      if (error) {
-        setLoginError(error.message);
+    setIsLoggingIn(true);
+    try {
+      const url = import.meta.env.VITE_SUPABASE_URL || "";
+      const key = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+      if (!url || !key || url.includes("your-project") || key.includes("your_anon")) {
+        setLoginError("Supabase not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env and restart the dev server.");
+        setIsLoggingIn(false);
         return;
       }
-      if (data.user && !data.session) {
-        setLoginError("Check your email to confirm signup, then sign in.");
-        return;
+      if (signupMode) {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password: pass,
+          options: {
+            data: { name: signupName.trim() || email.split("@")[0], number: +signupNumber || 0 },
+          },
+        });
+        if (error) {
+          setLoginError(error.message);
+          setIsLoggingIn(false);
+          return;
+        }
+        if (data.user && !data.session) {
+          setLoginError("Check your email to confirm signup, then sign in.");
+          setIsLoggingIn(false);
+          return;
+        }
+        if (data.session) {
+          await goToDashboard(data.session);
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password: pass,
+        });
+        if (error) {
+          setLoginError(error.message);
+          setIsLoggingIn(false);
+          return;
+        }
+        if (data.session) {
+          await goToDashboard(data.session);
+        }
       }
-      // Signup succeeded with session — go straight to dashboard
-      if (data.session) {
-        await goToDashboard(data.session);
-      }
-    } else {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password: pass,
-      });
-      if (error) {
-        setLoginError(error.message);
-        return;
-      }
-      // Sign in succeeded — go straight to dashboard
-      if (data.session) {
-        await goToDashboard(data.session);
-      }
+    } catch (err) {
+      setLoginError(err?.message || "Something went wrong. Check the browser console.");
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -963,8 +979,8 @@ export default function App() {
                   onKeyDown={(e) => e.key === "Enter" && handleLogin()}
                 />
               </div>
-              <button className="btn-login" onClick={handleLogin}>
-                {signupMode ? "SIGN UP →" : "SIGN IN →"}
+              <button type="button" className="btn-login" onClick={handleLogin} disabled={isLoggingIn}>
+                {isLoggingIn ? "Signing in…" : signupMode ? "SIGN UP →" : "SIGN IN →"}
               </button>
               <div className="login-hint">
                 {signupMode ? (
